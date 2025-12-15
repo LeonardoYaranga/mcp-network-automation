@@ -196,7 +196,7 @@ def generate_router_cisco_config(
             #     "HTTP-Referer": "https://example.com",  # Replace with your site URL
             #     "X-Title": "Cisco Config Generator",  # Replace with your site title
             # },
-            model="deepseek/deepseek-r1-0528-qwen3-8b:free", #"x-ai/grok-4-fast:free",  
+            model="deepseek/deepseek-v3.2", #  #deepseek/deepseek-r1-0528-qwen3-8b:free
             messages=[
                 {
                     "role": "system",
