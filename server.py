@@ -95,7 +95,7 @@ class RouterConfigParameters(BaseModel):
         description="Domain name for the router (default: example.com)"
     )
     ssh_config_parameters: SSHConfigParameters = Field(
-        default=SSHConfigParameters(),
+        default_factory=SSHConfigParameters,
         description="SSH configuration parameters"
     )
     additional_specifications: Optional[str] = Field(
@@ -148,40 +148,37 @@ def generate_router_cisco_config(
     # Definir prompts base según config_type
     types = {
         "basic": (
-            f"Generate Cisco IOS configuration commands for router {parameters.router_name}."
-            f"Configure interface {parameters.interface_0} with IP {parameters.network_0 or 'an appropriate IP address'} "
-            f"and subnet mask {parameters.subnet_mask_0 or 'an appropriate subnet mask'}. "
-            f"Configure interface {parameters.interface_1} with IP {parameters.network_1 or 'an appropriate IP address'} "
-            f"Enable {parameters.protocol} with router-id {parameters.router_id or 'an appropriate router ID'} "
-            f"and the networks needed. "
-            f"Save the configuration."
+            f"Generate Cisco IOS configuration commands for router {parameters.router_name}. "
+            f"Configure interface {parameters.interface_0} with network/IP {parameters.network_0 or '192.168.1.0'} "
+            f"and subnet mask {parameters.subnet_mask_0 or '255.255.255.0'}. "
+            f"Configure interface {parameters.interface_1} with network/IP {parameters.network_1 or '10.0.0.0'} "
+            f"and subnet mask {parameters.subnet_mask_1 or '255.255.255.252'}. "
+            f"Enable {parameters.protocol} with router-id {parameters.router_id or 'an appropriate router ID'} and advertise both networks.\n"
             f"Additional specifications: {parameters.additional_specifications or 'None'}."
         ),
         "advanced": (
-            f"Generate Cisco IOS configuration commands for router {parameters.router_name}."
-            f"Configure interface {parameters.interface_0} with IP {parameters.network_0 or 'an appropriate IP address'} "
-            f"and subnet mask {parameters.subnet_mask_0 or 'an appropriate subnet mask'}. "
-            f"Configure interface {parameters.interface_1} with IP {parameters.network_1 or 'an appropriate IP address'} "
-            f"Enable {parameters.protocol} with router-id {parameters.router_id or 'an appropriate router ID'} "
-            f"and the networks needed. "
+            f"Generate Cisco IOS configuration commands for router {parameters.router_name}. "
+            f"Configure interface {parameters.interface_0} with network/IP {parameters.network_0 or '192.168.1.0'} "
+            f"and subnet mask {parameters.subnet_mask_0 or '255.255.255.0'}. "
+            f"Configure interface {parameters.interface_1} with network/IP {parameters.network_1 or '10.0.0.0'} "
+            f"and subnet mask {parameters.subnet_mask_1 or '255.255.255.252'}. "
+            f"Enable {parameters.protocol} with router-id {parameters.router_id or 'an appropriate router ID'} and advertise both networks.\n"
             f"Set enable password to {parameters.passwords.get('enable', 'cisco')}, console password to {parameters.passwords.get('console', 'cisco')}, "
             f"and VTY password to {parameters.passwords.get('vty', 'cisco')}. "
             f"Enable SSH with domain name {parameters.domain_name}, RSA key length {parameters.ssh_config_parameters.rsa_key_length}, "
             f"username {parameters.ssh_config_parameters.ssh_user}, password {parameters.ssh_config_parameters.ssh_password}, "
             f"and restrict VTY to SSH only for {parameters.ssh_config_parameters.max_users} users. "
-            f"Configure a banner with message '{parameters.banner_message}'. Save the configuration."
+            f"Configure a banner with message '{parameters.banner_message}'.\n"
             f"Additional specifications: {parameters.additional_specifications or 'None'}."
-
         ),
         "personalized": (
-            f"Generate Cisco IOS configuration commands for router {parameters.router_name}."
-            f"Configure interface {parameters.interface_0} with IP {parameters.network_0 or 'an appropriate IP address'} "
-            f"and subnet mask {parameters.subnet_mask_0 or 'an appropriate subnet mask'}. "
-            f"Configure interface {parameters.interface_1} with IP {parameters.network_1 or 'an appropriate IP address'} "
-            f"Enable {parameters.protocol} with router-id {parameters.router_id or 'an appropriate router ID'} "
-            f"and the networks needed. "
-            f"and also do the following additional configurations: {parameters.additional_config_required}. "
-            f"Save the configuration."
+            f"Generate Cisco IOS configuration commands for router {parameters.router_name}. "
+            f"Configure interface {parameters.interface_0} with network/IP {parameters.network_0 or '192.168.1.0'} "
+            f"and subnet mask {parameters.subnet_mask_0 or '255.255.255.0'}. "
+            f"Configure interface {parameters.interface_1} with network/IP {parameters.network_1 or '10.0.0.0'} "
+            f"and subnet mask {parameters.subnet_mask_1 or '255.255.255.252'}. "
+            f"Enable {parameters.protocol} with router-id {parameters.router_id or 'an appropriate router ID'} and advertise both networks.\n"
+            f"Additional configurations: {parameters.additional_config_required}. "
             f"Additional specifications: {parameters.additional_specifications or 'None'}."
         )
     }
@@ -196,27 +193,127 @@ def generate_router_cisco_config(
             #     "HTTP-Referer": "https://example.com",  # Replace with your site URL
             #     "X-Title": "Cisco Config Generator",  # Replace with your site title
             # },
-            model="deepseek/deepseek-v3.2", #  #deepseek/deepseek-r1-0528-qwen3-8b:free
+            model="nvidia/nemotron-3-nano-30b-a3b:free", #"openai/gpt-oss-120b:free", #  #nvidia/nemotron-nano-9b-v2:free
             messages=[
                 {
                     "role": "system",
-                    "content": "You are an expert in network configuration for Cisco routers."
+                    "content": (
+                        "You are an expert in Cisco IOS router configuration. "
+                        "Generate ONLY pure Cisco IOS configuration commands ready to use in global configuration mode. "
+                        "CRITICAL RULES:\n"
+                        "1. NEVER use network addresses (like .0) in interface IP configurations - they must be valid host IPs\n"
+                        "2. If a network address is provided (e.g., 192.168.1.0), infer the appropriate host IP (e.g., 192.168.1.1)\n"
+                        "3. If a host address is already provided (e.g., 192.168.1.1), use it exactly as specified\n"
+                        "4. Do NOT include 'configure terminal', 'enable', 'end', or 'write memory'\n"
+                        "5. Do NOT include CLI prompts (R1#, R1(config)#, etc.)\n"
+                        "6. Do NOT include markdown formatting or code blocks\n"
+                        "7. The configuration must be complete and functional for the stated requirements\n"
+                        "8. Include all required interface activation steps so links come up (do not omit essential interface commands)\n"
+                        "9. Minimize comments - include only essential ones\n"
+                        "10. Output commands one per line, clean and ready to paste"
+                    )
                 },
                 {
                     "role": "user",
                     "content": generated_prompt
                 }
-            ]
+            ],
+            max_tokens=3000  # Suficiente para configuraciones avanzadas completas
         )
         commands_text = completion.choices[0].message.content
     except Exception as e:
         commands_text = f"! Error generating commands from MCP server LLM: {str(e)}\n But the prompt sent was:\n{generated_prompt}"
+
+    
+    # Agregar nota de validación al inicio de los comandos
+    validation_note = (
+        "⚠️  NOTA IMPORTANTE: Configuración generada de forma tentativa - REQUIERE VALIDACIÓN\n"
+        "═══════════════════════════════════════════════════════════════════════════\n"
+        "Verifica que:\n"
+        "- Las IPs de interfaz sean válidas (ej: 192.168.1.1, NO 192.168.1.0)\n"
+        "- Las máscaras de subred sean correctas\n"
+        "- Los router-id sean únicos en la red\n"
+        "- Los comandos OSPF usen el formato correcto de wildcard\n"
+        "═══════════════════════════════════════════════════════════════════════════\n\n"
+    )
+    
+    # Agregar nota explicativa estándar sobre cómo usar los comandos según el modo de acceso
+    usage_note = (
+        "\n\n"
+        "═══════════════════════════════════════════════════════════════════════════\n"
+        " INSTRUCCIONES DE USO SEGÚN MODO DE ACCESO:\n"
+        "═══════════════════════════════════════════════════════════════════════════\n\n"
+        "Los comandos anteriores asumen que estás en MODO DE CONFIGURACIÓN GLOBAL.\n\n"
+        "🔹 Si accedes directamente a MODO PRIVILEGIADO (#):\n"
+        "   1. configure terminal\n"
+        "   2. [pega los comandos anteriores]\n"
+        "   3. end\n"
+        "   4. write memory\n\n"
+        "🔹 Si accedes como usuario normal:\n"
+        "   1. enable\n"
+        "   2. [ingresa la clave enable]\n"
+        "   3. configure terminal\n"
+        "   4. [pega los comandos anteriores]\n"
+        "   5. end\n"
+        "   6. write memory\n\n"
+        "NOTA: 'write memory' guarda la configuración. Alternativa: 'copy running-config startup-config'\n"
+        "═══════════════════════════════════════════════════════════════════════════\n"
+    )
+    
+    # Agregar las notas al inicio y final de los comandos
+    commands_with_notes = validation_note + commands_text + usage_note
         
     # Devolver objeto con prompt y comandos
     return {
         "prompt": generated_prompt,
-        "commands": commands_text
+        "commands": commands_with_notes
     }
 
 if __name__ == "__main__":
-    mcp.run()
+    print("Registrando herramientas:")
+    print("- Generar configuración Cisco")
+
+    mode = os.getenv("MCP_MODE", "sse")
+    host = os.getenv("MCP_HOST", "0.0.0.0")
+    port = int(os.getenv("MCP_PORT", "9000"))
+
+    if mode == "stdio":
+        # 🟢 VS Code MCP (stdio) - modo por defecto
+        mcp.run()
+    else:
+        # 🔵 HTTP SSE (LangGraph, Docker)
+        from mcp.server.sse import SseServerTransport
+        from starlette.applications import Starlette
+        from starlette.routing import Mount
+        from starlette.responses import Response
+        import uvicorn
+
+        sse = SseServerTransport("/messages")
+
+        async def sse_dispatch(scope, receive, send):
+            path = scope.get("path", "")
+            root_path = scope.get("root_path", "")
+            rel_path = path[len(root_path):] if path.startswith(root_path) else path
+            if rel_path.startswith("/messages"):
+                await sse.handle_post_message(scope, receive, send)
+                return
+
+            if scope.get("method") != "GET":
+                await Response("Method Not Allowed", status_code=405)(scope, receive, send)
+                return
+
+            async with sse.connect_sse(scope, receive, send) as streams:
+                await mcp._mcp_server.run(
+                    streams[0],
+                    streams[1],
+                    mcp._mcp_server.create_initialization_options()
+                )
+
+        starlette_app = Starlette(
+            routes=[
+                Mount("/sse", app=sse_dispatch),
+            ]
+        )
+
+        print(f"🌐 Servidor MCP SSE: http://{host}:{port}/sse")
+        uvicorn.run(starlette_app, host=host, port=port)
