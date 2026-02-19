@@ -43,9 +43,11 @@ Este proyecto permite la generación y automatización de configuraciones de red
 
    ```
    OPENROUTER_API_KEY="sk-or-v1-tu-api-key-aqui"
+   MODEL_NAME="nvidia/nemotron-3-nano-30b-a3b:free"
    ```
 
    Obtén tu API Key registrándote en [https://openrouter.ai](https://openrouter.ai)
+   y coloca en `MODEL_NAME` el nombre exacto del modelo que quieras usar en OpenRouter.
 
 5. **Prueba el servidor:**
 
@@ -59,10 +61,14 @@ Este proyecto permite la generación y automatización de configuraciones de red
    CTRL+c
    ```
 
-7. **(Opcional) Integra con MCP o LM Studio:**
+7. **(Opcional) Integra con MCP:**
+   El servidor soporta dos modos de operación MCP configurables en el archivo `.env`:
 
-   Si deseas que el servidor se ejecute automáticamente desde un cliente MCP o LM Studio, agrega la siguiente configuración en el archivo `mcp.json` del cliente que estés usando.
-   Asegúrate de ajustar el valor de `"cwd"` al path donde tengas este proyecto en tu máquina:
+   ### Modo STDIO (Conexión directa - VS Code)
+
+   Este es el modo estándar para conectar con clientes como VS Code. El servidor se ejecuta como un proceso hijo y se comunica a través de entrada/salida estándar. Para esto el server MCP debe estar apagado, ya que la configuración colocada en el VS Code lo iniciará automáticamente.
+
+   **Configuración en `mcp.json` de VS Code:**
 
    ```jsonc
    // "networkAutomation": {
@@ -71,6 +77,40 @@ Este proyecto permite la generación y automatización de configuraciones de red
    //   "cwd": "/ruta/a/tu/mcp-network-automation"
    // }
    ```
+
+   En el archivo `.env`, asegúrate de establecer `MCP_MODE="stdio"`.
+
+   ### Modo SSE (Server-Sent Events - Remote/Docker)
+
+   Este es el modo recomendado para ejecutar el servidor en entornos remotos, Docker, o con agentes como LangGraph. El servidor se ejecuta como un servicio HTTP que se comunica a través de Server-Sent Events.
+
+   **Ventajas:**
+   - Permite ejecutar el servidor en una máquina diferente
+   - Ideal para arquitecturas con Docker o Kubernetes
+   - Múltiples clientes pueden conectarse simultáneamente
+   - No requiere que el cliente tenga acceso directo al código del proyecto
+
+   **Configuración en el `.env`:**
+
+   ```env
+   MODEL_NAME="nvidia/nemotron-3-nano-30b-a3b:free"
+   MCP_MODE="sse"
+   MCP_HOST="0.0.0.0"
+   MCP_PORT="9000"
+   ```
+
+   **Configuración en LangGraph (Docker):**
+
+   Cuando ejecutas LangGraph en Docker y el `mcp-network-automation` está en el host, usa la IP que Docker detecta (172.17.0.1):
+
+   ```jsonc
+   "networkAutomation": {
+     "transport": "sse",
+     "url": "http://172.17.0.1:9000/sse"
+   }
+   ```
+
+   **Nota sobre la IP:** `172.17.0.1` es la dirección IP que Docker asigna al host desde dentro de un contenedor. Asegúrate de que el puerto 9000 esté expuesto en tu red local.
 
 ---
 
