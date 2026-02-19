@@ -8,6 +8,7 @@ import os
 # Configurar cliente de OpenRouter
 load_dotenv()
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
+MODEL_NAME = os.getenv("MODEL_NAME", "nvidia/nemotron-3-nano-30b-a3b:free")
 
 client = OpenAI(
     api_key=OPENROUTER_API_KEY,
@@ -193,7 +194,7 @@ def generate_router_cisco_config(
             #     "HTTP-Referer": "https://example.com",  # Replace with your site URL
             #     "X-Title": "Cisco Config Generator",  # Replace with your site title
             # },
-            model="nvidia/nemotron-3-nano-30b-a3b:free", #"openai/gpt-oss-120b:free", #  #nvidia/nemotron-nano-9b-v2:free
+            model=MODEL_NAME or "nvidia/nemotron-3-nano-30b-a3b:free",
             messages=[
                 {
                     "role": "system",
